@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Reporte de Vuelo RPA — Securitas</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400&family=JetBrains+Mono:wght@400;600;700&display=swap');
+:root{
+  --red:#D7001E;--red-dk:#a50018;--orange:#E85D00;--green:#2e7d32;
+  --bg:#0c0c0c;--panel:#131313;--card:#1b1b1b;--input:#1e1e1e;
+  --border:#272727;--b2:#383838;--t1:#f0f0f0;--t2:#888;--t3:#4a4a4a;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--t1);display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+/* TOPBAR */
+.topbar{height:50px;min-height:50px;background:var(--panel);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 16px;gap:10px;z-index:200;flex-shrink:0}
+.t-logo{display:flex;align-items:center;gap:8px}
+.t-dots{display:flex;gap:4px}
+.t-dot{width:9px;height:9px;border-radius:50%;background:var(--red)}
+.t-name{font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.t-sep{flex:1}
+.t-badge{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:600;color:var(--t3);letter-spacing:.06em;padding:4px 10px;border:1px solid var(--border);border-radius:4px;white-space:nowrap}
+.t-saved{font-size:10px;font-weight:600;color:#4ade80;opacity:0;transition:opacity .4s;white-space:nowrap}
+.t-saved.show{opacity:1}
+.live-dot{width:6px;height:6px;border-radius:50%;background:#4ade80;animation:blink 2s infinite;flex-shrink:0}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.btn{border:none;border-radius:6px;cursor:pointer;font-family:'Inter',sans-serif;font-weight:700;font-size:11px;letter-spacing:.07em;text-transform:uppercase;padding:7px 14px;transition:.15s;display:flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0}
+.btn svg{width:13px;height:13px;flex-shrink:0}
+.btn-ghost{background:transparent;color:var(--t2);border:1px solid var(--b2)}
+.btn-ghost:hover{color:var(--t1);border-color:var(--t2)}
+.btn-red{background:var(--red);color:#fff}
+.btn-red:hover{background:var(--red-dk)}
+.btn-red:disabled{opacity:.45;cursor:default}
+
+/* LAYOUT — preview LEFT, editor RIGHT */
+.main{flex:1;display:flex;overflow:hidden;min-height:0}
+
+/* PREVIEW — left, grows to fill */
+.preview{flex:1;min-width:0;overflow-y:auto;background:#c0c0c0;padding:22px;scrollbar-width:thin;scrollbar-color:#aaa transparent}
+
+/* RESIZER */
+.resizer{width:5px;flex-shrink:0;cursor:col-resize;background:var(--border);transition:background .15s;z-index:10}
+.resizer:hover,.resizer.drag{background:var(--red)}
+
+/* EDITOR — right, fixed width */
+.editor{width:310px;min-width:190px;max-width:500px;flex-shrink:0;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.e-head{padding:11px 14px 0;flex-shrink:0}
+.e-head-lbl{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--t3);margin-bottom:9px}
+.e-tabs{display:flex;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none}
+.e-tabs::-webkit-scrollbar{display:none}
+.e-tab{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;padding:7px 10px;cursor:pointer;color:var(--t3);border-bottom:2px solid transparent;white-space:nowrap;margin-bottom:-1px;transition:.15s;flex-shrink:0}
+.e-tab.on{color:var(--red);border-bottom-color:var(--red)}
+.e-tab:hover:not(.on){color:var(--t2)}
+.e-body{flex:1;overflow-y:auto;padding:13px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.e-sec{display:none}
+.e-sec.on{display:block}
+
+/* FORM */
+.fg{margin-bottom:12px}
+.fg:last-child{margin-bottom:0}
+.lbl{display:block;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--t3);margin-bottom:4px}
+.inp,.ta,.sel{width:100%;background:var(--input);border:1px solid var(--border);border-radius:6px;color:var(--t1);font-family:'Inter',sans-serif;font-size:12px;padding:7px 9px;outline:none;transition:border-color .15s}
+.inp:focus,.ta:focus{border-color:var(--red)}
+.ta{resize:vertical;min-height:54px;line-height:1.5}
+.sel{appearance:none;cursor:pointer}
+.hr{height:1px;background:var(--border);margin:12px 0}
+.stag{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--red);margin-bottom:10px;display:flex;align-items:center;gap:7px}
+.stag::after{content:'';flex:1;height:1px;background:var(--border)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* stat inputs */
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sc{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:9px}
+.sn{width:100%;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--red);font-size:20px;font-weight:800;outline:none;font-family:'Inter',sans-serif;padding:2px 0}
+.sn:focus{border-bottom-color:var(--red)}
+
+/* blocks */
+.block{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:11px;margin-bottom:9px}
+.block-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.block-lbl{font-size:9.5px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.06em}
+.block-del{background:none;border:none;color:var(--t3);cursor:pointer;font-size:14px;padding:0;line-height:1;transition:.15s}
+.block-del:hover{color:var(--red)}
+
+/* photo slot */
+.pslot{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;transition:.15s}
+.pslot-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.pslot-num{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--red);display:flex;align-items:center;gap:6px}
+.pslot-thumb{width:100%;height:72px;object-fit:cover;border-radius:5px;display:block;margin-bottom:7px;border:1px solid var(--border)}
+.pslot-upbtn{width:100%;height:52px;display:flex;align-items:center;justify-content:center;gap:7px;background:var(--input);border:1px dashed var(--b2);border-radius:5px;cursor:pointer;color:var(--t3);font-size:10.5px;font-weight:600;transition:.15s;margin-bottom:7px}
+.pslot-upbtn:hover{border-color:var(--red);color:var(--red)}
+.pslot-upbtn input{display:none}
+.chk-row{display:flex;gap:12px;margin-top:7px}
+.chk-lbl{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--t2);cursor:pointer}
+.drag-handle{cursor:grab;color:var(--t3);font-size:13px;padding:0 2px;user-select:none}
+.drag-handle:active{cursor:grabbing}
+.pslot.drag-over{border-color:var(--red);background:#1a0808}
+
+/* upzone */
+.upzone{border:1.5px dashed var(--b2);border-radius:8px;padding:13px;text-align:center;cursor:pointer;background:var(--input);transition:.15s}
+.upzone:hover{border-color:var(--red);background:#1a0808}
+.upzone input{display:none}
+.up-icon{font-size:18px;margin-bottom:4px}
+.up-txt{font-size:10px;color:var(--t3)}
+.up-txt strong{color:var(--red)}
+.up-prev{margin-top:8px;border-radius:6px;overflow:hidden;border:1px solid var(--border);display:none}
+.up-prev img{width:100%;display:block;max-height:100px;object-fit:cover}
+
+/* ═══ DOCUMENT ═══ */
+.doc{width:794px;margin:0 auto;background:#fff;color:#111;font-family:'Inter',sans-serif;box-shadow:0 8px 48px rgba(0,0,0,.4);border-radius:3px;overflow:hidden}
+
+/* HEADER */
+.dh{position:relative;overflow:hidden;min-height:270px;display:flex;flex-direction:column;justify-content:flex-end}
+.dh-bg{position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;object-fit:cover;display:block;filter:brightness(.5)}
+.dh-gradient{position:absolute;bottom:0;left:0;right:0;height:75%;background:linear-gradient(to top,rgba(4,4,4,.96) 0%,transparent 100%)}
+.dh-stripe{position:absolute;bottom:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--red) 0%,transparent 65%)}
+.dh-content{position:relative;z-index:2;display:grid;grid-template-columns:1fr auto;gap:24px;padding:26px 36px 24px;align-items:end}
+.dh-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(215,0,30,.15);border:1px solid rgba(215,0,30,.4);border-radius:4px;padding:4px 10px;margin-bottom:12px}
+.dh-badge-dot{width:6px;height:6px;border-radius:50%;background:var(--red)}
+.dh-badge-txt{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--red)}
+.dh-logo{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.dh-logo-dots{display:flex;gap:5px}
+.dh-logo-dot{width:11px;height:11px;border-radius:50%;background:var(--red)}
+.dh-logo-txt{color:#fff;font-size:15px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.dh-title{color:#fff;font-size:26px;font-weight:900;line-height:1.05;text-transform:uppercase;letter-spacing:-.01em}
+.dh-sub{display:block;font-size:9.5px;font-weight:600;color:var(--red);letter-spacing:.18em;margin-top:5px;text-transform:uppercase}
+.dh-desc{margin-top:8px;font-size:11px;color:#999;line-height:1.5;max-width:300px}
+.dh-right{display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+.dh-drone-num{font-family:'JetBrains Mono',monospace;font-size:36px;font-weight:700;color:#fff;line-height:1;text-align:right}
+.dh-drone-lbl{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:#555;text-align:right}
+.dh-meta-block{background:rgba(0,0,0,.5);border:1px solid #2a2a2a;border-radius:6px;padding:10px 14px;display:grid;gap:6px}
+.dh-mi{display:flex;align-items:flex-start;gap:7px}
+.dh-mi-icon{color:var(--red);font-size:11px;margin-top:1px;flex-shrink:0}
+.dh-mi-lbl{font-size:7.5px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#555}
+.dh-mi-val{font-size:10.5px;font-weight:600;color:#ddd}
+.dh-num{font-family:'JetBrains Mono',monospace;font-size:9px;color:#444;letter-spacing:.08em;border:1px solid #222;padding:4px 10px;border-radius:4px}
+
+/* BODY */
+.db{padding:24px 36px}
+
+/* SECTION */
+.ds{display:flex;align-items:center;gap:10px;margin:24px 0 14px}
+.ds:first-child{margin-top:0}
+.ds-num{background:var(--red);color:#fff;font-size:8.5px;font-weight:800;width:22px;height:22px;border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ds-title{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:#111}
+.ds-line{flex:1;height:1px;background:#e4e4e4}
+
+/* FLIGHT STATS */
+.dflight{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}
+.dflight-card{background:#0a0a0a;border-radius:7px;padding:11px 9px}
+.dflight-val{font-size:15px;font-weight:800;color:var(--red);font-family:'JetBrains Mono',monospace;display:block;line-height:1.1}
+.dflight-lbl{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#555;margin-top:3px;display:block}
+
+/* META BAR */
+.dmeta{background:#f5f5f5;border-radius:7px;padding:9px 13px;display:flex;gap:18px;flex-wrap:wrap;margin-bottom:14px;font-size:10.5px;border-left:3px solid var(--red)}
+.dmeta span{color:#888;font-weight:600}
+.dmeta strong{color:#111}
+
+/* TRACK */
+.dtrack{margin-bottom:14px;border-radius:7px;overflow:hidden;border:1px solid #e4e4e4}
+.dtrack img{width:100%;display:block;max-height:210px;object-fit:contain;background:#f0f0f0}
+.dtrack-placeholder{height:100px;background:#f5f5f5;display:flex;align-items:center;justify-content:center;gap:10px;color:#ccc;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;border:2px dashed #e0e0e0;border-radius:7px;margin-bottom:14px}
+
+/* WIND */
+.dwind{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.dwind-card{background:#f5f5f5;border:1px solid #e8e8e8;border-radius:8px;padding:13px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;align-items:center}
+.dwind-label{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#aaa;margin-bottom:2px}
+.dwind-val{font-size:19px;font-weight:800;color:#111}
+.dwind-val small{font-size:11px;font-weight:400;color:#aaa}
+.dwind-dir{font-size:16px;font-weight:700;color:#555;font-family:'JetBrains Mono',monospace}
+.dwind-max{font-size:17px;font-weight:800;color:var(--red)}
+.dwind-ttl{font-size:8.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#aaa;margin-bottom:8px}
+.dwind-sus{margin-top:6px;font-size:10px;color:var(--red);font-weight:600;padding:5px 8px;background:#fff5f6;border-radius:5px;border-left:2px solid var(--red)}
+
+/* TIMELINE */
+.dtl{position:relative;padding-left:22px;margin-bottom:4px}
+.dtl::before{content:'';position:absolute;left:6px;top:8px;bottom:8px;width:1px;background:#e0e0e0}
+.dtl-item{position:relative;margin-bottom:14px;display:flex;gap:10px;align-items:flex-start}
+.dtl-dot{position:absolute;left:-19px;top:4px;width:9px;height:9px;border-radius:50%;background:var(--red);border:2px solid #fff;outline:2px solid var(--red)}
+.dtl-time{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;color:var(--red);flex-shrink:0;min-width:38px;padding-top:1px}
+.dtl-body{flex:1}
+.dtl-obs{font-size:11px;color:#333;line-height:1.55}
+.dtl-note{font-size:11px;color:var(--red);font-weight:700;margin-top:3px;line-height:1.4}
+
+/* GALLERY */
+.gallery{margin-bottom:4px}
+.obs-block{margin-bottom:18px}
+.obs-block-header{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px;padding:7px 10px;background:#f9f9f9;border-radius:6px;border-left:3px solid var(--red)}
+.obs-block-time{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;color:var(--red);flex-shrink:0;padding-top:1px}
+.obs-block-txt{font-size:10.5px;color:#555;line-height:1.4}
+.obs-block-note{font-size:10.5px;color:var(--red);font-weight:700;margin-top:2px}
+.photo-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.photo-grid-1{display:grid;grid-template-columns:1fr;margin-bottom:8px}
+.photo-item{border-radius:7px;overflow:hidden;border:1px solid #e4e4e4;background:#f5f5f5}
+.photo-item img{width:100%;display:block;object-fit:cover;height:195px;background:#f0f0f0}
+.photo-item img.panoramic{height:230px}
+.photo-item img.full-photo{height:auto !important;max-height:none !important;object-fit:contain !important}
+.photo-cap{padding:7px 10px;background:#f9f9f9;font-size:10px;color:#666;line-height:1.4;border-top:1px solid #ebebeb;font-style:italic}
+.photo-cap.red{color:var(--red);font-weight:700;font-style:normal}
+.photo-placeholder{height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ccc;background:#f7f7f7}
+
+/* CIERRE */
+.cierre-item{padding:8px 12px;margin-bottom:6px;border-radius:6px;font-size:11.5px;line-height:1.6}
+.cierre-item.normal{color:#333;background:#f9f9f9;border-left:3px solid #ddd}
+.cierre-item.red{color:var(--red);font-weight:700;background:#fff5f6;border-left:3px solid var(--red)}
+.cierre-item.bold-center{color:#111;font-weight:800;text-align:center;background:#f0f0f0;border-left:none;letter-spacing:.04em}
+
+/* FOOTER */
+.df{background:#0a0a0a;padding:12px 36px;display:flex;align-items:center;justify-content:space-between}
+.df-txt{font-size:9px;color:#444;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.df-slogan{font-size:9px;color:#2a2a2a;font-style:italic}
+.df-dots{display:flex;gap:4px}
+.df-dot{width:7px;height:7px;border-radius:50%;background:var(--red)}
+
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#2a2a2a;border-radius:4px}
+
+/* OBS IMAGE SLOTS */
+.obs-imgs-section{margin-top:10px;border-top:1px solid var(--border);padding-top:9px}
+.obs-imgs-lbl{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--t3);margin-bottom:8px;display:flex;align-items:center;gap:7px}
+.obs-imgs-count{background:var(--red);color:#fff;border-radius:3px;padding:1px 5px;font-size:9px;font-weight:800}
+.obs-imgs-list{display:flex;flex-direction:column;gap:7px;margin-bottom:8px}
+.obs-img-slot{background:#161616;border:1px solid var(--border);border-radius:7px;padding:8px}
+.obs-img-slot-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
+.obs-img-num{font-size:9px;font-weight:700;color:var(--red);text-transform:uppercase;letter-spacing:.08em}
+.obs-img-thumb{width:100%;height:80px;object-fit:cover;border-radius:5px;display:block;border:1px solid var(--border);margin-bottom:5px}
+.obs-img-upbtn{width:100%;height:46px;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--input);border:1px dashed var(--b2);border-radius:5px;cursor:pointer;color:var(--t3);font-size:10px;font-weight:600;transition:.15s;margin-bottom:5px}
+.obs-img-upbtn:hover{border-color:var(--red);color:var(--red)}
+.obs-img-change{display:block;width:100%;text-align:center;font-size:9.5px;font-weight:600;color:var(--t3);cursor:pointer;padding:3px;margin-bottom:3px;transition:.15s}
+.obs-img-change:hover{color:var(--red)}
+.obs-add-img-btn{display:block;width:100%;padding:7px;background:transparent;border:1.5px dashed var(--b2);border-radius:6px;color:var(--red);font-size:9.5px;font-weight:700;cursor:pointer;letter-spacing:.06em;text-transform:uppercase;text-align:center;transition:.15s}
+.obs-add-img-btn:hover{border-color:var(--red);background:#1a0808}
+
+/* LAYOUT PICKER MODAL */
+.layout-modal{display:none;position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.75);align-items:center;justify-content:center}
+.layout-modal.show{display:flex}
+.layout-box{background:#1a1a1a;border:1px solid var(--border);border-radius:12px;padding:22px 24px;min-width:280px}
+.layout-box h3{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--t1);margin-bottom:6px}
+.layout-box p{font-size:10.5px;color:var(--t3);margin-bottom:16px;line-height:1.5}
+.layout-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.layout-opt{background:var(--card);border:2px solid var(--border);border-radius:8px;padding:14px 10px;cursor:pointer;text-align:center;transition:.15s}
+.layout-opt:hover{border-color:var(--red)}
+.layout-opt.sel{border-color:var(--red);background:#1a0808}
+.layout-opt-icon{font-size:22px;margin-bottom:6px}
+.layout-opt-lbl{font-size:10px;font-weight:700;color:var(--t2);text-transform:uppercase;letter-spacing:.07em}
+.layout-actions{display:flex;gap:8px;justify-content:flex-end}
+
+/* ANNOTATION MODAL */
+.ann-modal{display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.92);flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.ann-modal.show{display:flex}
+.ann-section-lbl{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--t3);white-space:nowrap}
+.ann-toolbar{display:flex;align-items:center;gap:5px;background:#1c1c1c;border:1px solid var(--border);border-radius:10px;padding:8px 12px;flex-wrap:wrap;width:min(860px,95vw)}
+.ann-tool{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:7px;cursor:pointer;font-size:15px;color:var(--t2);border:1.5px solid transparent;transition:.12s;background:transparent;flex-shrink:0;line-height:1}
+.ann-tool:hover{background:var(--card);color:var(--t1)}
+.ann-tool.on{background:var(--red);color:#fff;border-color:var(--red-dk)}
+.ann-sep{width:1px;height:26px;background:var(--border);margin:0 3px;flex-shrink:0}
+.ann-color{width:22px;height:22px;border-radius:50%;border:2px solid #444;cursor:pointer;transition:.12s;flex-shrink:0}
+.ann-color:hover{transform:scale(1.15)}
+.ann-color.on{border-color:#fff !important;transform:scale(1.2);box-shadow:0 0 0 2px var(--red)}
+.ann-canvas-wrap{border-radius:8px;overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.7);max-width:95vw;max-height:65vh;display:flex;align-items:center;justify-content:center;background:#111}
+.ann-canvas-wrap canvas{display:block;max-width:95vw;max-height:65vh;cursor:crosshair;touch-action:none}
+.ann-actions{display:flex;gap:8px}
+
+/* full-width photos handled in base rule above */
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="t-logo">
+    <div class="t-dots"><div class="t-dot"></div><div class="t-dot"></div><div class="t-dot"></div></div>
+    <span class="t-name">Securitas · Reporte RPA</span>
+  </div>
+  <div class="t-sep"></div>
+  <div class="live-dot" title="Sincronización activa"></div>
+  <span class="t-badge" id="t-badge">DRONE #0008 · CAP TALCAHUANO</span>
+  <div class="t-saved" id="saved-toast">✓ Guardado</div>
+  <button class="btn btn-ghost" style="padding:6px 12px;font-size:10px" onclick="resetAll()">↺ Resetear</button>
+  <button class="btn btn-red" id="btn-pdf" onclick="exportPDF()">
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+    Exportar PDF
+  </button>
+</div>
+
+<!-- MAIN: preview | resizer | editor -->
+<div class="main">
+
+  <!-- ═══ PREVIEW (IZQUIERDA) ═══ -->
+  <div class="preview" id="preview-panel">
+  <div class="doc" id="the-doc">
+
+    <!-- HEADER -->
+    <div class="dh">
+      <img class="dh-bg" id="doc-portada" src="https://res.cloudinary.com/dway4iqeh/image/upload/v1782161937/ChatGPT_Image_22_jun_2026_16_58_16_hpid5t.png" crossorigin="anonymous" alt="">
+      <div class="dh-gradient"></div>
+      <div class="dh-stripe"></div>
+      <div class="dh-content">
+        <div>
+          <div class="dh-badge"><div class="dh-badge-dot"></div><span class="dh-badge-txt">Servicio RPA Activo</span></div>
+          <div class="dh-logo">
+            <div class="dh-logo-dots"><div class="dh-logo-dot"></div><div class="dh-logo-dot"></div><div class="dh-logo-dot"></div></div>
+            <span class="dh-logo-txt">Securitas</span>
+          </div>
+          <div class="dh-title" id="d-titulo">Reporte de Vuelo</div>
+          <div class="dh-sub" id="d-subtitulo">Mobile Solutions Remotely Piloted Aircraft</div>
+          <div class="dh-desc" id="d-portadatxt">Vistas panorámicas de lugar en vigilancia planta siderúrgica Huachipato.</div>
+        </div>
+        <div class="dh-right">
+          <div>
+            <div class="dh-drone-lbl">Drone N°</div>
+            <div class="dh-drone-num" id="d-drone">0008</div>
+          </div>
+          <div class="dh-meta-block">
+            <div class="dh-mi"><span class="dh-mi-icon">👤</span><div><div class="dh-mi-lbl">Cliente</div><div class="dh-mi-val" id="d-cliente">Cap Talcahuano</div></div></div>
+            <div class="dh-mi"><span class="dh-mi-icon">📅</span><div><div class="dh-mi-lbl">Fecha</div><div class="dh-mi-val" id="d-fecha">22-06-2026</div></div></div>
+            <div class="dh-mi"><span class="dh-mi-icon">📍</span><div><div class="dh-mi-lbl">Dirección</div><div class="dh-mi-val" id="d-direccion">Gran Bretaña #2910 – Talcahuano</div></div></div>
+            <div class="dh-mi"><span class="dh-mi-icon">🏭</span><div><div class="dh-mi-lbl">Zona</div><div class="dh-mi-val" id="d-zona">Planta Siderúrgica Huachipato</div></div></div>
+          </div>
+          <div class="dh-num" id="d-informe">RPA-0008-HCH-01</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BODY -->
+    <div class="db">
+
+      <!-- S1 TRACK -->
+      <div class="ds"><div class="ds-num">01</div><div class="ds-title">Track de Vuelo — Drone <span id="d-drone2">0008</span></div><div class="ds-line"></div></div>
+      <div class="dmeta">
+        <span>👤 <strong id="d-cliente2">Cap Talcahuano</strong></span>
+        <span>📅 <strong id="d-fecha2">22-06-2026</strong></span>
+        <span>🕐 <strong id="d-horainicio">11:00</strong></span>
+        <span>📍 <strong id="d-direccion2">Gran Bretaña #2910 – Talcahuano</strong></span>
+      </div>
+      <div class="dflight">
+        <div class="dflight-card"><span class="dflight-val" id="d-tiempo">23 m</span><span class="dflight-lbl">Tiempo vuelo</span></div>
+        <div class="dflight-card"><span class="dflight-val" id="d-km">8.875 m</span><span class="dflight-lbl">Km. totales</span></div>
+        <div class="dflight-card"><span class="dflight-val" id="d-lejano">2.670 m</span><span class="dflight-lbl">Punto lejano</span></div>
+        <div class="dflight-card"><span class="dflight-val" id="d-altitud">200 m</span><span class="dflight-lbl">Altitud</span></div>
+        <div class="dflight-card"><span class="dflight-val" id="d-velocidad">30.50 m/s</span><span class="dflight-lbl">Velocidad</span></div>
+      </div>
+      <div id="d-track-wrap" class="dtrack-placeholder"><span>🗺️</span><span>Sube el track desde "Vuelo"</span></div>
+
+      <!-- S2 VIENTO -->
+      <div class="ds"><div class="ds-num">02</div><div class="ds-title">Condiciones Climáticas</div><div class="ds-line"></div></div>
+      <div class="dwind">
+        <div>
+          <div class="dwind-ttl">Vuelo 1</div>
+          <div class="dwind-card">
+            <div><div class="dwind-label">Vel. media</div><div class="dwind-val" id="d-w1med">33.4 <small>km/h</small></div></div>
+            <div><div class="dwind-label">Dirección</div><div class="dwind-dir" id="d-w1dir">319°</div></div>
+            <div><div class="dwind-label">Ráfaga máx.</div><div class="dwind-max" id="d-w1max">43.3 km/h</div></div>
+          </div>
+          <div class="dwind-sus" id="d-w1sus">22:30 — Ráfagas sobre 47 km/h</div>
+        </div>
+        <div>
+          <div class="dwind-ttl">Vuelo 2</div>
+          <div class="dwind-card">
+            <div><div class="dwind-label">Vel. media</div><div class="dwind-val" id="d-w2med">33.7 <small>km/h</small></div></div>
+            <div><div class="dwind-label">Dirección</div><div class="dwind-dir" id="d-w2dir">318°</div></div>
+            <div><div class="dwind-label">Ráfaga máx.</div><div class="dwind-max" id="d-w2max">46.2 km/h</div></div>
+          </div>
+          <div class="dwind-sus" id="d-w2sus">23:00 — Ráfagas sobre 47 km/h</div>
+        </div>
+      </div>
+
+      <!-- S3 BITÁCORA -->
+      <div class="ds"><div class="ds-num">03</div><div class="ds-title">Descripción de Vuelo y Alcances</div><div class="ds-line"></div></div>
+      <div style="font-size:9.5px;font-style:italic;color:#aaa;text-align:right;margin-top:-10px;margin-bottom:10px">Observaciones referenciales</div>
+      <div class="dtl" id="d-timeline"></div>
+
+      <!-- S4 GALERÍA -->
+      <div class="ds" id="ds-gallery"><div class="ds-num">04</div><div class="ds-title">Registro Fotográfico</div><div class="ds-line"></div></div>
+      <div class="gallery" id="d-gallery"></div>
+
+      <!-- S5 CIERRE -->
+      <div class="ds" id="ds-cierre"><div class="ds-num">05</div><div class="ds-title">Observaciones Finales</div><div class="ds-line"></div></div>
+      <div id="d-cierre" style="margin-bottom:8px"></div>
+
+    </div>
+
+    <!-- FOOTER -->
+    <div class="df">
+      <span class="df-txt">Reporte RPA · Drone <span id="d-footer-drone">0008</span> · <span id="d-footer-informe">RPA-0008-HCH-01</span></span>
+      <span class="df-slogan">Comprometidos con tu mundo</span>
+      <div class="df-dots"><div class="df-dot"></div><div class="df-dot"></div><div class="df-dot"></div></div>
+    </div>
+
+  </div><!-- /doc -->
+  </div><!-- /preview -->
+
+  <!-- RESIZER -->
+  <div class="resizer" id="resizer"></div>
+
+  <!-- ═══ EDITOR (DERECHA) ═══ -->
+  <div class="editor" id="editor-panel">
+    <div class="e-head">
+      <div class="e-head-lbl">Panel de edición en tiempo real</div>
+      <div class="e-tabs">
+        <div class="e-tab on" data-tab="cabecera">Cabecera</div>
+        <div class="e-tab" data-tab="vuelo">Vuelo</div>
+        <div class="e-tab" data-tab="viento">Viento</div>
+        <div class="e-tab" data-tab="bitacora">Bitácora</div>
+        <div class="e-tab" data-tab="fotos">Fotos</div>
+        <div class="e-tab" data-tab="cierre">Cierre</div>
+      </div>
+    </div>
+    <div class="e-body">
+
+      <!-- CABECERA -->
+      <div class="e-sec on" id="tab-cabecera">
+        <div class="stag">Identificación</div>
+        <div class="pair">
+          <div class="fg"><label class="lbl">Drone N°</label><input class="inp" data-sync="drone" value="0008"></div>
+          <div class="fg"><label class="lbl">N° Informe</label><input class="inp" data-sync="informe" value="RPA-0008-HCH-01"></div>
+        </div>
+        <div class="fg"><label class="lbl">Cliente</label><input class="inp" data-sync="cliente" value="Cap Talcahuano"></div>
+        <div class="pair">
+          <div class="fg"><label class="lbl">Fecha</label><input class="inp" data-sync="fecha" value="22-06-2026"></div>
+          <div class="fg"><label class="lbl">Hora inicio</label><input class="inp" data-sync="horainicio" value="11:00"></div>
+        </div>
+        <div class="fg"><label class="lbl">Dirección</label><input class="inp" data-sync="direccion" value="Gran Bretaña #2910 – Talcahuano"></div>
+        <div class="fg"><label class="lbl">Zona de vigilancia</label><input class="inp" data-sync="zona" value="Planta Siderúrgica Huachipato"></div>
+        <div class="hr"></div>
+        <div class="stag">Título del documento</div>
+        <div class="fg"><label class="lbl">Título</label><input class="inp" data-sync="titulo" value="Reporte de Vuelo"></div>
+        <div class="fg"><label class="lbl">Subtítulo</label><input class="inp" data-sync="subtitulo" value="Mobile Solutions Remotely Piloted Aircraft"></div>
+        <div class="fg"><label class="lbl">Descripción portada</label><textarea class="ta" data-sync="portadatxt">Vistas panorámicas de lugar en vigilancia planta siderúrgica Huachipato.</textarea></div>
+      </div>
+
+      <!-- VUELO -->
+      <div class="e-sec" id="tab-vuelo">
+        <div class="stag">Métricas</div>
+        <div class="pair">
+          <div class="fg"><label class="lbl">Tiempo</label><input class="inp" data-sync="tiempo" value="23 m"></div>
+          <div class="fg"><label class="lbl">Km. totales</label><input class="inp" data-sync="km" value="8.875 m"></div>
+        </div>
+        <div class="pair">
+          <div class="fg"><label class="lbl">Punto lejano</label><input class="inp" data-sync="lejano" value="2.670 m"></div>
+          <div class="fg"><label class="lbl">Altitud</label><input class="inp" data-sync="altitud" value="200 m"></div>
+        </div>
+        <div class="fg"><label class="lbl">Velocidad</label><input class="inp" data-sync="velocidad" value="30.50 m/s"></div>
+        <div class="hr"></div>
+        <div class="stag">Track de vuelo</div>
+        <div class="upzone" onclick="document.getElementById('up-track').click()">
+          <input type="file" id="up-track" accept="image/*">
+          <div class="up-icon">🗺️</div>
+          <div class="up-txt"><strong>Subir imagen</strong> del track</div>
+        </div>
+        <div class="up-prev" id="prev-track"><img id="prev-track-img"></div>
+      </div>
+
+      <!-- VIENTO -->
+      <div class="e-sec" id="tab-viento">
+        <div class="stag">Vuelo 1</div>
+        <div class="pair">
+          <div class="fg"><label class="lbl">Vel. media</label><input class="inp" data-sync="w1med" value="33.4 km/h"></div>
+          <div class="fg"><label class="lbl">Ráfaga máx.</label><input class="inp" data-sync="w1max" value="43.3 km/h"></div>
+        </div>
+        <div class="pair">
+          <div class="fg"><label class="lbl">Dir. media</label><input class="inp" data-sync="w1dir" value="319°"></div>
+          <div class="fg"><label class="lbl">Dir. ráfaga</label><input class="inp" data-sync="w1draf" value="308°"></div>
+        </div>
+        <div class="fg"><label class="lbl">Nota suspensión</label><input class="inp" data-sync="w1sus" value="22:30 — Ráfagas sobre 47 km/h"></div>
+        <div class="hr"></div>
+        <div class="stag">Vuelo 2</div>
+        <div class="pair">
+          <div class="fg"><label class="lbl">Vel. media</label><input class="inp" data-sync="w2med" value="33.7 km/h"></div>
+          <div class="fg"><label class="lbl">Ráfaga máx.</label><input class="inp" data-sync="w2max" value="46.2 km/h"></div>
+        </div>
+        <div class="pair">
+          <div class="fg"><label class="lbl">Dir. media</label><input class="inp" data-sync="w2dir" value="318°"></div>
+          <div class="fg"><label class="lbl">Dir. ráfaga</label><input class="inp" data-sync="w2draf" value="330°"></div>
+        </div>
+        <div class="fg"><label class="lbl">Nota suspensión</label><input class="inp" data-sync="w2sus" value="23:00 — Ráfagas sobre 47 km/h"></div>
+      </div>
+
+      <!-- BITÁCORA -->
+      <div class="e-sec" id="tab-bitacora">
+        <div class="stag">Registros de vuelo</div>
+        <div id="obs-editor"></div>
+        <button onclick="openLayoutModal()" style="width:100%;padding:9px;background:var(--input);border:1.5px dashed var(--b2);border-radius:7px;color:var(--red);font-size:10px;font-weight:700;cursor:pointer;letter-spacing:.06em;text-transform:uppercase;margin-top:4px">+ Agregar Registro</button>
+      </div>
+
+      <!-- FOTOS -->
+      <div class="e-sec" id="tab-fotos">
+        <div class="stag">Galería fotográfica</div>
+        <p style="font-size:10px;color:var(--t3);margin-bottom:10px;line-height:1.5">Sube fotos, agrega pie de foto y asócialas a un registro de la bitácora.</p>
+        <div id="photos-editor"></div>
+        <button onclick="addPhoto()" style="width:100%;padding:9px;background:var(--input);border:1.5px dashed var(--b2);border-radius:7px;color:var(--red);font-size:10px;font-weight:700;cursor:pointer;letter-spacing:.06em;text-transform:uppercase;margin-top:4px">+ Agregar Foto</button>
+      </div>
+
+      <!-- CIERRE -->
+      <div class="e-sec" id="tab-cierre">
+        <div class="stag">Observaciones finales</div>
+        <div id="cierre-editor"></div>
+        <button onclick="addCierre()" style="width:100%;padding:9px;background:var(--input);border:1.5px dashed var(--b2);border-radius:7px;color:var(--red);font-size:10px;font-weight:700;cursor:pointer;letter-spacing:.06em;text-transform:uppercase;margin-top:4px">+ Agregar Conclusión</button>
+      </div>
+
+    </div>
+  </div><!-- /editor -->
+
+</div><!-- /main -->
+
+<!-- LAYOUT PICKER MODAL -->
+<div class="layout-modal" id="layout-modal">
+  <div class="layout-box">
+    <h3>Agregar Registro de Vuelo</h3>
+    <p>¿Cuántas imágenes deseas incluir en este registro?</p>
+    <div class="layout-opts">
+      <div class="layout-opt sel" onclick="selectLayout(1,this)">
+        <div class="layout-opt-icon">🖼️</div>
+        <div class="layout-opt-lbl">1 imagen</div>
+      </div>
+      <div class="layout-opt" onclick="selectLayout(2,this)">
+        <div class="layout-opt-icon">🖼️🖼️</div>
+        <div class="layout-opt-lbl">2 imágenes</div>
+      </div>
+    </div>
+    <div class="layout-actions">
+      <button class="btn btn-ghost" onclick="closeLayoutModal()">Cancelar</button>
+      <button class="btn btn-red" onclick="confirmAddObs()">Crear Registro</button>
+    </div>
+  </div>
+</div>
+
+<!-- ANNOTATION MODAL -->
+<div class="ann-modal" id="ann-modal">
+  <div class="ann-toolbar" id="ann-toolbar">
+    <span class="ann-section-lbl">Herramienta</span>
+    <button class="ann-tool on" id="tool-pen"    title="Pincel libre"  onclick="setTool('pen')">🖊</button>
+    <button class="ann-tool"    id="tool-line"   title="Línea"         onclick="setTool('line')">╱</button>
+    <button class="ann-tool"    id="tool-arrow"  title="Flecha"        onclick="setTool('arrow')">➤</button>
+    <button class="ann-tool"    id="tool-circle" title="Círculo"       onclick="setTool('circle')">◯</button>
+    <button class="ann-tool"    id="tool-rect"   title="Rectángulo"    onclick="setTool('rect')">▭</button>
+    <button class="ann-tool"    id="tool-text"   title="Texto"         onclick="setTool('text')" style="font-weight:900;font-size:14px">T</button>
+    <div class="ann-sep"></div>
+    <span class="ann-section-lbl">Color</span>
+    <div class="ann-color on"  style="background:#ff0000" data-color="#ff0000" title="Rojo"></div>
+    <div class="ann-color"     style="background:#ff8800" data-color="#ff8800" title="Naranja"></div>
+    <div class="ann-color"     style="background:#ffff00" data-color="#ffff00" title="Amarillo"></div>
+    <div class="ann-color"     style="background:#00cc44" data-color="#00cc44" title="Verde"></div>
+    <div class="ann-color"     style="background:#00aaff" data-color="#00aaff" title="Azul"></div>
+    <div class="ann-color"     style="background:#ffffff;border-color:#555" data-color="#ffffff" title="Blanco"></div>
+    <div class="ann-color"     style="background:#111111;border-color:#888" data-color="#111111" title="Negro"></div>
+    <div class="ann-sep"></div>
+    <span class="ann-section-lbl">Grosor</span>
+    <input type="range" id="ann-size-range" min="1" max="24" value="3" style="width:70px;accent-color:var(--red)" oninput="annSize=+this.value;document.getElementById('ann-size-val').textContent=this.value">
+    <span id="ann-size-val" style="font-size:10px;color:var(--t2);min-width:16px">3</span>
+    <div class="ann-sep"></div>
+    <button class="ann-tool" title="Deshacer (Ctrl+Z)" onclick="annUndo()" style="font-size:15px;font-weight:900">↩</button>
+    <button class="ann-tool" title="Limpiar todo" onclick="annClear()" style="font-size:13px">🗑</button>
+  </div>
+  <div class="ann-canvas-wrap" id="ann-canvas-wrap">
+    <canvas id="ann-canvas"></canvas>
+  </div>
+  <div class="ann-actions">
+    <button class="btn btn-ghost" onclick="closeAnnotation(false)">Cancelar</button>
+    <button class="btn btn-red" onclick="closeAnnotation(true)">✓ Guardar anotación</button>
+  </div>
+</div>
+
+<script>
+// ══ DEFAULTS ══
+const FD = {};
+document.querySelectorAll('[data-sync]').forEach(el => { FD[el.dataset.sync] = el.value; });
+
+// ══ TABS ══
+document.querySelectorAll('.e-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.e-tab').forEach(t => t.classList.remove('on'));
+    document.querySelectorAll('.e-sec').forEach(s => s.classList.remove('on'));
+    tab.classList.add('on');
+    document.getElementById('tab-' + tab.dataset.tab).classList.add('on');
+  });
+});
+
+// ══ SYNC MAP ══
+const SM = {
+  drone:    ['d-drone','d-drone2','d-footer-drone'],
+  informe:  ['d-informe','d-footer-informe'],
+  cliente:  ['d-cliente','d-cliente2'],
+  fecha:    ['d-fecha','d-fecha2'],
+  direccion:['d-direccion','d-direccion2'],
+};
+const WIND_HTML = { w1med:true, w2med:true };
+function targets(k){ return SM[k] || ['d-'+k]; }
+function qv(k){ return document.querySelector('[data-sync="'+k+'"]')?.value||''; }
+
+let saveTimer;
+document.querySelectorAll('[data-sync]').forEach(el => {
+  el.addEventListener('input', () => {
+    const k = el.dataset.sync, v = el.value;
+    targets(k).forEach(id => {
+      const t = document.getElementById(id); if(!t) return;
+      if(WIND_HTML[k]) t.innerHTML = v + ' <small>km/h</small>';
+      else t.textContent = v;
+    });
+    if(k==='drone'||k==='cliente') updateBadge();
+    clearTimeout(saveTimer); saveTimer = setTimeout(saveState, 700);
+  });
+});
+function updateBadge(){
+  document.getElementById('t-badge').textContent = 'DRONE #'+qv('drone')+' · '+qv('cliente').toUpperCase();
+}
+
+// ══ TRACK IMAGE ══
+document.getElementById('up-track').addEventListener('change', function(){
+  const f=this.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=e=>{
+    const wrap=document.getElementById('d-track-wrap');
+    wrap.className='dtrack';
+    wrap.innerHTML='<img src="'+e.target.result+'" alt="Track de vuelo">';
+    document.getElementById('prev-track-img').src=e.target.result;
+    document.getElementById('prev-track').style.display='block';
+  };
+  r.readAsDataURL(f);
+});
+
+// ══ BITÁCORA ══
+let obsData = [
+  {id:'obs1',hora:'11:15',texto:'Se realiza monitoreo aéreo por el sector Norte; Canchas de Coque, sector Acopio de Palas de la empresa DIF (Servicios Logísticos SPA)',nota:'Se observan 18 "Palas" acopiadas en el lugar.'},
+  {id:'obs2',hora:'11:35',texto:'Se observan 2 grúas y 1 camión estacionados en el lugar.',nota:'A la hora no se observa personal realizando trabajos.'},
+  {id:'obs3',hora:'11:45',texto:'Termino Del Servicio RPA.',nota:''},
+];
+let obsC=4;
+
+function renderObsEditor(){
+  document.getElementById('obs-editor').innerHTML = obsData.map((o,i)=>{
+    const linked = photosData.filter(p=>p.obs===o.id);
+    const thumbs = linked.map((p,pi)=>{
+      const gi = photosData.indexOf(p);
+      return `<div class="obs-img-slot" id="ois-${gi}">
+        <div class="obs-img-slot-head">
+          <span class="obs-img-num">📷 Img ${pi+1}</span>
+          <div style="display:flex;gap:5px;align-items:center">
+            <label class="chk-lbl" title="Nota roja"><input type="checkbox" ${p.red?'checked':''} onchange="updatePhoto(${gi},'red',this.checked);renderObsEditor();" style="accent-color:var(--red)"> Rojo</label>
+            <label class="chk-lbl" title="Ancho completo"><input type="checkbox" ${p.full?'checked':''} onchange="updatePhoto(${gi},'full',this.checked);renderObsEditor();" style="accent-color:var(--red)"> Full</label>
+            <button class="block-del" onclick="removePhoto(${gi});renderObsEditor();">✕</button>
+          </div>
+        </div>
+        ${p.src?`<div style="position:relative;margin-bottom:5px">
+          <img class="obs-img-thumb" src="${p.annotated||p.src}" alt="" style="cursor:pointer" onclick="openAnnotation(${gi})" title="Clic para anotar">
+          <button onclick="openAnnotation(${gi})" style="position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:5px;padding:2px 7px;font-size:9px;font-weight:700;cursor:pointer;letter-spacing:.05em">✏️ Anotar</button>
+          ${p.annotated?`<div style="position:absolute;top:4px;left:4px;background:var(--red);color:#fff;border-radius:3px;padding:1px 5px;font-size:8px;font-weight:800">ANOTADO</div>`:''}
+        </div>`:
+          `<label class="obs-img-upbtn"><input type="file" accept="image/*" style="display:none" onchange="uploadPhoto(${gi},this);renderObsEditor();">📷 Subir imagen</label>`}
+        ${p.src?`<div style="display:flex;gap:5px;margin-bottom:4px">
+          <label style="flex:1;text-align:center;font-size:9px;font-weight:600;color:var(--t3);cursor:pointer;padding:3px;transition:.15s" onmouseover="this.style.color='var(--red)'" onmouseout="this.style.color='var(--t3)'"><input type="file" accept="image/*" style="display:none" onchange="uploadPhoto(${gi},this);renderObsEditor();">🔄 Cambiar</label>
+          ${p.annotated?`<button onclick="clearAnnotation(${gi})" style="flex:1;font-size:9px;font-weight:600;color:var(--t3);background:none;border:none;cursor:pointer;padding:3px;transition:.15s" onmouseover="this.style.color='var(--red)'" onmouseout="this.style.color='var(--t3)'">✕ Borrar anotación</button>`:''}
+        </div>`:''}
+        <textarea class="ta" style="min-height:36px;margin-top:2px;font-size:11px" placeholder="Pie de foto…" oninput="updatePhoto(${gi},'cap',this.value)">${esc(p.cap)}</textarea>
+      </div>`;
+    }).join('');
+    return `<div class="block">
+      <div class="block-head">
+        <span class="block-lbl">Reg. ${i+1} <span style="color:var(--red);font-family:monospace">${o.hora}</span></span>
+        <button class="block-del" onclick="removeObs(${i})">✕</button>
+      </div>
+      <div class="fg"><label class="lbl">Hora</label>
+        <input class="inp" value="${o.hora}" oninput="updateObs(${i},'hora',this.value)" onblur="renderObsEditor()" style="width:70px"></div>
+      <div class="fg"><label class="lbl">Observación</label>
+        <textarea class="ta" oninput="updateObs(${i},'texto',this.value)">${o.texto}</textarea></div>
+      <div class="fg"><label class="lbl">Nota en rojo (opcional)</label>
+        <input class="inp" value="${o.nota}" oninput="updateObs(${i},'nota',this.value)"></div>
+      <div class="obs-imgs-section">
+        <div class="obs-imgs-lbl">Imágenes del registro <span class="obs-imgs-count">${linked.length}</span></div>
+        <div class="obs-imgs-list">${thumbs}</div>
+        <label class="obs-add-img-btn"><input type="file" accept="image/*" multiple style="display:none" onchange="addPhotosToObs('${o.id}',this)">+ Agregar imagen</label>
+      </div>
+    </div>`;
+  }).join('');
+  renderPhotosEditor();
+}
+function renderObsDoc(){
+  document.getElementById('d-timeline').innerHTML = obsData.map(o=>`
+    <div class="dtl-item">
+      <div class="dtl-dot"></div>
+      <div class="dtl-time">${o.hora}</div>
+      <div class="dtl-body">
+        <div class="dtl-obs">${o.texto}</div>
+        ${o.nota?`<div class="dtl-note">› ${o.nota}</div>`:''}
+      </div>
+    </div>`).join('');
+  renderGalleryDoc();
+}
+function updateObs(i,k,v){ obsData[i][k]=v; renderObsDoc(); saveState(); }
+
+// ══ LAYOUT MODAL ══
+let pendingLayout = 1;
+function openLayoutModal(){ pendingLayout=1; document.getElementById('layout-modal').classList.add('show'); }
+function closeLayoutModal(){ document.getElementById('layout-modal').classList.remove('show'); }
+function selectLayout(n, el){
+  pendingLayout = n;
+  document.querySelectorAll('.layout-opt').forEach(o=>o.classList.remove('sel'));
+  el.classList.add('sel');
+}
+function confirmAddObs(){
+  closeLayoutModal();
+  const id = 'obs'+obsC++;
+  obsData.push({id, hora:'00:00', texto:'', nota:'', layout: pendingLayout});
+  // Pre-create the right number of photo slots
+  for(let i=0; i<pendingLayout; i++){
+    photosData.push({id:'p'+photoC++, src:'', cap:'', red:false, full:(pendingLayout===1), obs:id});
+  }
+  renderObsEditor(); renderObsDoc(); renderPhotosEditor(); renderGalleryDoc();
+}
+
+function addObs(){ openLayoutModal(); }
+function removeObs(i){
+  const id=obsData[i].id;
+  obsData.splice(i,1);
+  photosData.forEach(p=>{ if(p.obs===id) p.obs=''; });
+  renderObsEditor(); renderObsDoc(); renderPhotosEditor();
+}
+
+// ══ PHOTOS ══
+let photosData = [
+  {id:'p1',src:'',cap:'Vistas panorámicas de lugar en vigilancia planta siderúrgica Huachipato.',red:false,full:false,obs:''},
+  {id:'p2',src:'',cap:'',red:false,full:false,obs:''},
+  {id:'p3',src:'',cap:'Canchas de Coque, sector Acopio de Palas de la empresa DIF (Servicios Logísticos SPA)',red:false,full:true,obs:'obs1'},
+  {id:'p4',src:'',cap:'Se observan 18 "Palas" acopiadas en el lugar.',red:true,full:false,obs:'obs1'},
+  {id:'p5',src:'',cap:'',red:false,full:false,obs:'obs2'},
+  {id:'p6',src:'',cap:'Se observan 2 grúas y 1 camión. (A la hora no se observa personal realizando trabajos.)',red:true,full:false,obs:'obs2'},
+  {id:'p7',src:'',cap:'Termino Del Servicio RPA.',red:false,full:true,obs:'obs3'},
+];
+let photoC=8, dragSrc=null;
+
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function renderPhotosEditor(){
+  const opts = obsData.map(o=>`<option value="${o.id}">${o.hora} — ${o.texto.slice(0,28)}…</option>`).join('');
+  document.getElementById('photos-editor').innerHTML = photosData.map((p,i)=>`
+    <div class="pslot" id="ps${i}" draggable="true" ondragstart="dragStart(event,${i})" ondragover="dragOver(event,${i})" ondrop="dragDrop(event,${i})" ondragleave="dragLeave(event,${i})">
+      <div class="pslot-head">
+        <span class="pslot-num"><span class="drag-handle">⠿</span> Foto ${i+1}</span>
+        <button class="block-del" onclick="removePhoto(${i})">✕</button>
+      </div>
+      ${p.src?`<div style="position:relative;margin-bottom:7px">
+        <img class="pslot-thumb" src="${p.annotated||p.src}" alt="" style="cursor:pointer;width:100%;height:72px;object-fit:cover;border-radius:5px;border:1px solid var(--border);display:block" onclick="openAnnotation(${i})" title="Clic para anotar">
+        <button onclick="openAnnotation(${i})" style="position:absolute;bottom:4px;right:4px;background:rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:5px;padding:2px 7px;font-size:9px;font-weight:700;cursor:pointer">✏️ Anotar</button>
+        ${p.annotated?`<div style="position:absolute;top:4px;left:4px;background:var(--red);color:#fff;border-radius:3px;padding:1px 5px;font-size:8px;font-weight:800">ANOTADO</div>`:''}
+      </div>`:''}
+      <div style="display:flex;gap:6px;margin-bottom:7px">
+        <label class="pslot-upbtn" style="flex:1;margin-bottom:0"><input type="file" accept="image/*" onchange="uploadPhoto(${i},this)">
+          📷 ${p.src?'Cambiar':'Subir imagen'}</label>
+        ${p.annotated?`<button onclick="clearAnnotation(${i})" class="btn btn-ghost" style="padding:5px 8px;font-size:9px">✕ Anotación</button>`:''}
+      </div>
+      <div class="fg"><label class="lbl">Pie de foto</label>
+        <textarea class="ta" style="min-height:42px" oninput="updatePhoto(${i},'cap',this.value)">${esc(p.cap)}</textarea></div>
+      <div class="fg"><label class="lbl">Registro asociado</label>
+        <select class="sel" onchange="updatePhoto(${i},'obs',this.value)">
+          <option value="">— Sin registro —</option>${opts}
+        </select></div>
+      <div class="chk-row">
+        <label class="chk-lbl"><input type="checkbox" ${p.red?'checked':''} onchange="updatePhoto(${i},'red',this.checked)" style="accent-color:var(--red)"> Nota roja</label>
+        <label class="chk-lbl"><input type="checkbox" ${p.full?'checked':''} onchange="updatePhoto(${i},'full',this.checked)" style="accent-color:var(--red)"> Ancho completo</label>
+      </div>
+    </div>`).join('');
+  photosData.forEach((p,i)=>{ const s=document.querySelector(`#ps${i} select`); if(s) s.value=p.obs||''; });
+}
+
+function uploadPhoto(i,input){
+  const f=input.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=e=>{ photosData[i].src=e.target.result; renderPhotosEditor(); renderGalleryDoc(); saveState(); };
+  r.readAsDataURL(f);
+}
+function updatePhoto(i,k,v){ photosData[i][k]=v; renderGalleryDoc(); saveState(); }
+function addPhoto(){ photosData.push({id:'p'+photoC++,src:'',cap:'',red:false,full:false,obs:''}); renderPhotosEditor(); renderGalleryDoc(); }
+function addPhotosToObs(obsId, input){
+  const files = Array.from(input.files); if(!files.length) return;
+  let loaded = 0;
+  files.forEach(f=>{
+    const r = new FileReader();
+    r.onload = e => {
+      photosData.push({id:'p'+photoC++, src:e.target.result, cap:'', red:false, full:false, obs:obsId});
+      loaded++;
+      if(loaded===files.length){ renderObsEditor(); renderPhotosEditor(); renderGalleryDoc(); saveState(); }
+    };
+    r.readAsDataURL(f);
+  });
+}
+function removePhoto(i){ photosData.splice(i,1); renderPhotosEditor(); renderGalleryDoc(); }
+function dragStart(e,i){ dragSrc=i; e.dataTransfer.effectAllowed='move'; }
+function dragOver(e,i){ e.preventDefault(); document.getElementById('ps'+i)?.classList.add('drag-over'); }
+function dragLeave(e,i){ document.getElementById('ps'+i)?.classList.remove('drag-over'); }
+function dragDrop(e,i){
+  e.preventDefault(); document.getElementById('ps'+i)?.classList.remove('drag-over');
+  if(dragSrc===null||dragSrc===i) return;
+  const m=photosData.splice(dragSrc,1)[0]; photosData.splice(i,0,m);
+  dragSrc=null; renderPhotosEditor(); renderGalleryDoc();
+}
+
+function photoHTML(p, cls, globalIdx){
+  const imgCls = p.full ? 'full-photo' : (cls||'');
+  const annotSrc = p.annotated || p.src;
+  const num = (globalIdx !== undefined) ? globalIdx + 1 : (photosData.indexOf(p) + 1);
+  return `<div class="photo-item">
+    ${annotSrc
+      ? `<img src="${annotSrc}" class="${imgCls}" alt="">`
+      : `<div class="photo-placeholder"><span style="font-size:28px;margin-bottom:6px;display:block;opacity:.3">📷</span><span style="font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#bbb">Imagen ${num}</span></div>`}
+    ${p.cap?`<div class="photo-cap${p.red?' red':''}">${p.cap}</div>`:''}
+  </div>`;
+}
+
+function renderGalleryDoc(){
+  const g = document.getElementById('d-gallery');
+  g.innerHTML = '';
+
+  function renderGroup(photos, obs){
+    if(!photos.length) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'obs-block';
+    if(obs) wrap.innerHTML = `<div class="obs-block-header">
+      <span class="obs-block-time">${obs.hora}</span>
+      <div><div class="obs-block-txt">${obs.texto}</div>${obs.nota?`<div class="obs-block-note">› ${obs.nota}</div>`:''}</div>
+    </div>`;
+    let i = 0;
+    while(i < photos.length){
+      const p = photos[i];
+      const gi = photosData.indexOf(p);
+      if(p.full){
+        const d = document.createElement('div'); d.className = 'photo-grid-1';
+        d.innerHTML = photoHTML(p, 'full-photo', gi); wrap.appendChild(d); i++;
+      } else if(i+1 < photos.length && !photos[i+1].full){
+        const gi2 = photosData.indexOf(photos[i+1]);
+        const d = document.createElement('div'); d.className = 'photo-grid-2';
+        d.innerHTML = photoHTML(p, '', gi) + photoHTML(photos[i+1], '', gi2);
+        wrap.appendChild(d); i += 2;
+      } else {
+        const d = document.createElement('div'); d.className = 'photo-grid-1';
+        d.innerHTML = photoHTML(p, '', gi); wrap.appendChild(d); i++;
+      }
+    }
+    g.appendChild(wrap);
+  }
+
+  // Solo renderizar grupos asociados a registros, en orden de obsData
+  // Las fotos sin registro asociado NO se muestran en el documento
+  obsData.forEach(o => renderGroup(photosData.filter(p => p.obs === o.id), o));
+
+  // Mostrar sección solo si hay al menos un registro con fotos
+  const hasAny = obsData.some(o => photosData.some(p => p.obs === o.id));
+  document.getElementById('ds-gallery').style.display = hasAny ? 'flex' : 'none';
+}
+
+// ══ CIERRE ══
+let cierreData=[
+  {texto:'Se observan 2 grúas y 1 camión. Estacionados en el lugar. A la hora no se observa personal realizando trabajos.',tipo:'red'},
+  {texto:'Termino Del Servicio RPA.',tipo:'bold-center'},
+];
+function renderCierreEditor(){
+  document.getElementById('cierre-editor').innerHTML=cierreData.map((c,i)=>`
+    <div class="block">
+      <div class="block-head">
+        <span class="block-lbl">Conclusión ${i+1}</span>
+        <button class="block-del" onclick="removeCierre(${i})">✕</button>
+      </div>
+      <div class="fg"><label class="lbl">Texto</label>
+        <textarea class="ta" oninput="updateCierre(${i},'texto',this.value)">${esc(c.texto)}</textarea></div>
+      <div class="fg"><label class="lbl">Estilo</label>
+        <select class="sel" onchange="updateCierre(${i},'tipo',this.value)">
+          <option value="normal" ${c.tipo==='normal'?'selected':''}>Normal</option>
+          <option value="red" ${c.tipo==='red'?'selected':''}>Rojo destacado</option>
+          <option value="bold-center" ${c.tipo==='bold-center'?'selected':''}>Negrita centrado</option>
+        </select></div>
+    </div>`).join('');
+}
+function renderCierreDoc(){
+  document.getElementById('d-cierre').innerHTML=cierreData.map(c=>`<div class="cierre-item ${c.tipo}">${c.texto}</div>`).join('');
+  document.getElementById('ds-cierre').style.display=cierreData.length?'flex':'none';
+}
+function updateCierre(i,k,v){ cierreData[i][k]=v; renderCierreDoc(); saveState(); }
+function addCierre(){ cierreData.push({texto:'',tipo:'normal'}); renderCierreEditor(); renderCierreDoc(); }
+function removeCierre(i){ cierreData.splice(i,1); renderCierreEditor(); renderCierreDoc(); }
+
+// ══ ANNOTATION SYSTEM ══
+let annPhotoIdx = -1;
+let annTool = 'pen';
+let annColor = '#ff0000';
+let annSize = 3;
+let annDrawing = false;
+let annStart = {x:0,y:0};
+let annHistory = [];   // array of ImageData snapshots
+let annCanvas, annCtx;
+let annBaseImage = null;  // the original photo as Image object
+let annPreviewSnap = null;
+
+function setTool(t){
+  annTool = t;
+  document.querySelectorAll('.ann-tool[id^="tool-"]').forEach(b=>b.classList.remove('on'));
+  const el = document.getElementById('tool-'+t);
+  if(el) el.classList.add('on');
+  annCanvas.style.cursor = t==='text' ? 'text' : 'crosshair';
+}
+function setColor(c){
+  annColor = c;
+  document.querySelectorAll('.ann-color').forEach(b=>b.classList.remove('on'));
+  document.querySelectorAll(`.ann-color[data-color="${c}"]`).forEach(b=>b.classList.add('on'));
+}
+// wire color buttons
+document.querySelectorAll('.ann-color').forEach(b=>{
+  b.addEventListener('click', ()=>setColor(b.dataset.color));
+});
+
+function openAnnotation(idx){
+  const p = photosData[idx];
+  if(!p || !p.src){ alert('Primero sube una imagen para poder anotar.'); return; }
+  annPhotoIdx = idx;
+  annHistory = [];
+  annCanvas = document.getElementById('ann-canvas');
+  annCtx = annCanvas.getContext('2d');
+
+  const modal = document.getElementById('ann-modal');
+  modal.classList.add('show');
+
+  // Reset tool UI
+  setTool('pen');
+  setColor('#ff0000');
+  document.getElementById('ann-size-range').value = 3;
+  annSize = 3;
+  document.getElementById('ann-size-val').textContent = '3';
+
+  const img = new Image();
+  img.onload = () => {
+    // Scale to fit screen nicely
+    const maxW = Math.min(window.innerWidth  * 0.92, 920);
+    const maxH = Math.min(window.innerHeight * 0.62, 700);
+    const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight, 1);
+    const w = Math.round(img.naturalWidth  * scale);
+    const h = Math.round(img.naturalHeight * scale);
+
+    annCanvas.width  = w;
+    annCanvas.height = h;
+
+    annBaseImage = img;
+    // Draw base photo
+    annCtx.drawImage(img, 0, 0, w, h);
+    // Restore previous annotation layer if exists
+    if(p.annLayer){
+      const aImg = new Image();
+      aImg.onload = () => { annCtx.drawImage(aImg, 0, 0, w, h); annSaveHistory(); };
+      aImg.src = p.annLayer;
+    } else {
+      annSaveHistory();
+    }
+  };
+  // Load base: use original src always (not annotated composite) so layers stay clean
+  img.src = p.src;
+
+  // Bind draw events after canvas is ready
+  annCanvas.onmousedown  = annPointerDown;
+  annCanvas.onmousemove  = annPointerMove;
+  annCanvas.onmouseup    = annPointerUp;
+  annCanvas.onmouseleave = e => { if(annDrawing) annPointerUp(e); };
+  annCanvas.addEventListener('touchstart',  e=>{ e.preventDefault(); annPointerDown(e.touches[0]); }, {passive:false});
+  annCanvas.addEventListener('touchmove',   e=>{ e.preventDefault(); annPointerMove(e.touches[0]); }, {passive:false});
+  annCanvas.addEventListener('touchend',    e=>{ e.preventDefault(); annPointerUp(e.changedTouches[0]); }, {passive:false});
+}
+
+function annGetPos(e){
+  const r = annCanvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - r.left) * (annCanvas.width  / r.width),
+    y: (e.clientY - r.top)  * (annCanvas.height / r.height)
+  };
+}
+
+function annCtxStyle(){
+  annCtx.strokeStyle = annColor;
+  annCtx.fillStyle   = annColor;
+  annCtx.lineWidth   = annSize;
+  annCtx.lineCap     = 'round';
+  annCtx.lineJoin    = 'round';
+}
+
+function annPointerDown(e){
+  if(annTool === 'text'){ annPlaceText(e); return; }
+  annDrawing = true;
+  annStart = annGetPos(e);
+  if(annTool === 'pen'){
+    annCtxStyle();
+    annCtx.beginPath();
+    annCtx.moveTo(annStart.x, annStart.y);
+  } else {
+    // Snapshot current canvas so we can redraw preview while dragging
+    annPreviewSnap = annCtx.getImageData(0, 0, annCanvas.width, annCanvas.height);
+  }
+}
+
+function annPointerMove(e){
+  if(!annDrawing) return;
+  const pos = annGetPos(e);
+  annCtxStyle();
+  if(annTool === 'pen'){
+    annCtx.lineTo(pos.x, pos.y);
+    annCtx.stroke();
+  } else {
+    // Restore snapshot then draw live preview
+    annCtx.putImageData(annPreviewSnap, 0, 0);
+    annCtx.beginPath();
+    if(annTool === 'line'){
+      annCtx.moveTo(annStart.x, annStart.y);
+      annCtx.lineTo(pos.x, pos.y);
+      annCtx.stroke();
+    } else if(annTool === 'arrow'){
+      annDrawArrow(annStart.x, annStart.y, pos.x, pos.y);
+    } else if(annTool === 'circle'){
+      const rx = Math.abs(pos.x - annStart.x) / 2;
+      const ry = Math.abs(pos.y - annStart.y) / 2;
+      const cx = (annStart.x + pos.x) / 2;
+      const cy = (annStart.y + pos.y) / 2;
+      annCtx.ellipse(cx, cy, Math.max(rx,1), Math.max(ry,1), 0, 0, Math.PI*2);
+      annCtx.stroke();
+    } else if(annTool === 'rect'){
+      annCtx.strokeRect(annStart.x, annStart.y, pos.x - annStart.x, pos.y - annStart.y);
+    }
+  }
+}
+
+function annPointerUp(e){
+  if(!annDrawing) return;
+  annDrawing = false;
+  annPointerMove(e);  // finalize shape
+  annSaveHistory();
+}
+
+function annDrawArrow(x1, y1, x2, y2){
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const headLen = Math.max(16, annSize * 4);
+  // Shaft
+  annCtx.moveTo(x1, y1);
+  annCtx.lineTo(x2, y2);
+  annCtx.stroke();
+  // Arrowhead (filled triangle)
+  annCtx.beginPath();
+  annCtx.moveTo(x2, y2);
+  annCtx.lineTo(x2 - headLen * Math.cos(angle - 0.42), y2 - headLen * Math.sin(angle - 0.42));
+  annCtx.lineTo(x2 - headLen * Math.cos(angle + 0.42), y2 - headLen * Math.sin(angle + 0.42));
+  annCtx.closePath();
+  annCtx.fill();
+}
+
+function annPlaceText(e){
+  const pos = annGetPos(e);
+  const txt = prompt('Escribe el texto a agregar:');
+  if(!txt || !txt.trim()) return;
+  const fs = Math.max(14, annSize * 5);
+  annCtx.font = `900 ${fs}px Inter, Arial, sans-serif`;
+  annCtx.textBaseline = 'top';
+  // Outline for legibility
+  annCtx.strokeStyle = (annColor === '#ffffff' || annColor === '#ffff00') ? '#222' : '#fff';
+  annCtx.lineWidth   = Math.max(2, annSize * 0.8);
+  annCtx.strokeText(txt, pos.x, pos.y);
+  annCtx.fillStyle   = annColor;
+  annCtx.fillText(txt, pos.x, pos.y);
+  annSaveHistory();
+}
+
+function annSaveHistory(){
+  const snap = annCtx.getImageData(0, 0, annCanvas.width, annCanvas.height);
+  annHistory.push(snap);
+  if(annHistory.length > 40) annHistory.shift();
+}
+
+function annUndo(){
+  if(annHistory.length <= 1) return;
+  annHistory.pop();
+  annCtx.putImageData(annHistory[annHistory.length - 1], 0, 0);
+}
+
+function annClear(){
+  if(!confirm('¿Borrar todas las anotaciones y volver a la imagen original?')) return;
+  // Redraw just the base photo
+  annCtx.drawImage(annBaseImage, 0, 0, annCanvas.width, annCanvas.height);
+  annHistory = [];
+  annSaveHistory();
+}
+
+function closeAnnotation(save){
+  if(save && annPhotoIdx >= 0){
+    // Save the annotation layer (without the base image) for re-editing
+    const layerCanvas = document.createElement('canvas');
+    layerCanvas.width  = annCanvas.width;
+    layerCanvas.height = annCanvas.height;
+    const lCtx = layerCanvas.getContext('2d');
+    // Draw only annotations: composite current canvas minus base image
+    // Simplest reliable approach: save full merged canvas as annotated,
+    // and the current full state as the editable layer
+    photosData[annPhotoIdx].annLayer  = annCanvas.toDataURL('image/png');
+    photosData[annPhotoIdx].annotated = annCanvas.toDataURL('image/jpeg', 0.93);
+    renderObsEditor(); renderPhotosEditor(); renderGalleryDoc(); saveState();
+  }
+  document.getElementById('ann-modal').classList.remove('show');
+  annPhotoIdx = -1;
+  annHistory  = [];
+}
+
+function clearAnnotation(idx){
+  photosData[idx].annotated = '';
+  photosData[idx].annLayer  = '';
+  renderObsEditor(); renderPhotosEditor(); renderGalleryDoc(); saveState();
+}
+
+// Ctrl+Z shortcut while modal open
+document.addEventListener('keydown', e => {
+  if(e.key==='z' && (e.ctrlKey||e.metaKey) && document.getElementById('ann-modal').classList.contains('show')){
+    e.preventDefault(); annUndo();
+  }
+  if(e.key==='Escape' && document.getElementById('ann-modal').classList.contains('show')){
+    closeAnnotation(false);
+  }
+});
+
+// ══ SAVE / LOAD ══
+function saveState(){
+  try{
+    localStorage.setItem('rpa_v4', JSON.stringify({
+      fields: Object.fromEntries(Array.from(document.querySelectorAll('[data-sync]')).map(el=>[el.dataset.sync,el.value])),
+      obsData, cierreData,
+      photosData: photosData.map(p=>({...p,src:'',annotated:'',annLayer:''}))
+    }));
+  }catch(e){}
+  const t=document.getElementById('saved-toast');
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1800);
+}
+function loadState(){
+  try{
+    const raw=localStorage.getItem('rpa_v4'); if(!raw) return;
+    const s=JSON.parse(raw);
+    if(s.fields) Object.entries(s.fields).forEach(([k,v])=>{
+      document.querySelectorAll(`[data-sync="${k}"]`).forEach(el=>{ el.value=v; });
+      targets(k).forEach(id=>{ const t=document.getElementById(id); if(!t) return;
+        if(WIND_HTML[k]) t.innerHTML=v+' <small>km/h</small>'; else t.textContent=v; });
+    });
+    if(s.obsData) obsData=s.obsData;
+    if(s.cierreData) cierreData=s.cierreData;
+    if(s.photosData) photosData=s.photosData;
+    updateBadge();
+  }catch(e){}
+}
+loadState();
+renderObsEditor(); renderObsDoc();
+renderPhotosEditor(); renderGalleryDoc();
+renderCierreEditor(); renderCierreDoc();
+
+// ══ RESET ══
+function resetAll(){
+  if(!confirm('¿Restablecer todo al contenido original?')) return;
+  try{ localStorage.removeItem('rpa_v4'); }catch(e){}
+  Object.entries(FD).forEach(([k,v])=>{
+    document.querySelectorAll(`[data-sync="${k}"]`).forEach(el=>{ el.value=v; });
+    targets(k).forEach(id=>{ const t=document.getElementById(id); if(!t) return;
+      if(WIND_HTML[k]) t.innerHTML=v+' <small>km/h</small>'; else t.textContent=v; });
+  });
+  obsData=[
+    {id:'obs1',hora:'11:15',texto:'Se realiza monitoreo aéreo por el sector Norte; Canchas de Coque, sector Acopio de Palas de la empresa DIF (Servicios Logísticos SPA)',nota:'Se observan 18 "Palas" acopiadas en el lugar.'},
+    {id:'obs2',hora:'11:35',texto:'Se observan 2 grúas y 1 camión estacionados en el lugar.',nota:'A la hora no se observa personal realizando trabajos.'},
+    {id:'obs3',hora:'11:45',texto:'Termino Del Servicio RPA.',nota:''},
+  ];
+  photosData=[
+    {id:'p1',src:'',cap:'Vistas panorámicas de lugar en vigilancia planta siderúrgica Huachipato.',red:false,full:false,obs:''},
+    {id:'p2',src:'',cap:'',red:false,full:false,obs:''},
+    {id:'p3',src:'',cap:'Canchas de Coque, sector Acopio de Palas de la empresa DIF (Servicios Logísticos SPA)',red:false,full:true,obs:'obs1'},
+    {id:'p4',src:'',cap:'Se observan 18 "Palas" acopiadas en el lugar.',red:true,full:false,obs:'obs1'},
+    {id:'p5',src:'',cap:'',red:false,full:false,obs:'obs2'},
+    {id:'p6',src:'',cap:'Se observan 2 grúas y 1 camión. (A la hora no se observa personal realizando trabajos.)',red:true,full:false,obs:'obs2'},
+    {id:'p7',src:'',cap:'Termino Del Servicio RPA.',red:false,full:true,obs:'obs3'},
+  ];
+  cierreData=[
+    {texto:'Se observan 2 grúas y 1 camión. Estacionados en el lugar. A la hora no se observa personal realizando trabajos.',tipo:'red'},
+    {texto:'Termino Del Servicio RPA.',tipo:'bold-center'},
+  ];
+  const wrap=document.getElementById('d-track-wrap');
+  wrap.className='dtrack-placeholder';
+  wrap.innerHTML='<span>🗺️</span><span>Sube el track desde "Vuelo"</span>';
+  renderObsEditor(); renderObsDoc();
+  renderPhotosEditor(); renderGalleryDoc();
+  renderCierreEditor(); renderCierreDoc();
+  updateBadge();
+}
+
+// ══ RESIZER — editor está a la derecha, ancho = borde derecho del main - posición X del mouse ══
+const resizer = document.getElementById('resizer');
+const editorPanel = document.getElementById('editor-panel');
+let isResizing = false;
+resizer.addEventListener('mousedown', ()=>{ isResizing=true; resizer.classList.add('drag'); document.body.style.userSelect='none'; });
+document.addEventListener('mousemove', e=>{
+  if(!isResizing) return;
+  const r=document.querySelector('.main').getBoundingClientRect();
+  editorPanel.style.width = Math.max(190, Math.min(500, r.right - e.clientX)) + 'px';
+});
+document.addEventListener('mouseup', ()=>{ isResizing=false; resizer.classList.remove('drag'); document.body.style.userSelect=''; });
+
+// ══ PDF ══
+function exportPDF(){
+  const btn=document.getElementById('btn-pdf');
+  btn.textContent='⏳ Generando…'; btn.disabled=true;
+  const el=document.getElementById('the-doc');
+  const num=qv('informe')||'RPA';
+  html2pdf().set({
+    margin:0, filename:`Reporte_RPA_${num}.pdf`,
+    image:{type:'jpeg',quality:.95},
+    html2canvas:{scale:2.5,useCORS:true,allowTaint:true,backgroundColor:'#ffffff',logging:false,imageTimeout:20000},
+    jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
+    pagebreak:{mode:['avoid-all','css'],before:'.obs-block'}
+  }).from(el).save()
+  .then(()=>{
+    btn.innerHTML=`<svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width:13px;height:13px"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg> Exportar PDF`;
+    btn.disabled=false;
+  })
+  .catch(err=>{ btn.textContent='Error — Reintentar'; btn.disabled=false; });
+}
+</script>
+</body>
+</html>
